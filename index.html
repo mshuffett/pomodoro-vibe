@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+
+    :root {
+      --focus: #ff6b6b;
+      --short: #51cf66;
+      --long: #339af0;
+      --bg: #0f0f11;
+      --surface: #1a1a1f;
+      --border: #2a2a32;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .glow-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      transition: background 1.5s ease;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+    }
+
+    .tab {
+      padding: 8px 20px;
+      border-radius: 10px;
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .tab.active {
+      background: var(--active-color, var(--focus));
+      color: #fff;
+    }
+
+    .tab:hover:not(.active) {
+      color: var(--text);
+    }
+
+    .timer-ring {
+      position: relative;
+      width: 280px;
+      height: 280px;
+    }
+
+    .timer-svg {
+      transform: rotate(-90deg);
+      width: 100%;
+      height: 100%;
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: var(--surface);
+      stroke-width: 6;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--active-color, var(--focus));
+      stroke-width: 6;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.6s ease;
+      filter: drop-shadow(0 0 8px var(--active-color, var(--focus)));
+    }
+
+    .timer-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .timer-display {
+      font-size: 60px;
+      font-weight: 300;
+      letter-spacing: -2px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-label {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn-play {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: none;
+      background: var(--active-color, var(--focus));
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 0 24px color-mix(in srgb, var(--active-color, var(--focus)) 40%, transparent);
+    }
+
+    .btn-play:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 32px color-mix(in srgb, var(--active-color, var(--focus)) 60%, transparent);
+    }
+
+    .btn-play:active { transform: scale(0.96); }
+
+    .btn-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-icon:hover { color: var(--text); border-color: var(--muted); }
+    .btn-icon:active { transform: scale(0.94); }
+
+    .sessions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .session-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: all 0.3s ease;
+    }
+
+    .session-dot.done {
+      background: var(--active-color, var(--focus));
+      box-shadow: 0 0 6px var(--active-color, var(--focus));
+    }
+
+    .session-label {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 1px;
+      margin-left: 4px;
+    }
+
+    .quote {
+      max-width: 300px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+      font-style: italic;
+      min-height: 40px;
+      transition: opacity 0.5s ease;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .running .timer-display {
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .notification-bar {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 100;
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+    }
+
+    .notification-bar.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+<div class="glow-bg" id="glowBg"></div>
+
+<div class="container" id="timerContainer">
+  <h1>Pomodoro</h1>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-mode="focus" data-minutes="25">Focus</button>
+    <button class="tab" data-mode="short" data-minutes="5">Short Break</button>
+    <button class="tab" data-mode="long" data-minutes="15">Long Break</button>
+  </div>
+
+  <div class="timer-ring">
+    <svg class="timer-svg" viewBox="0 0 280 280">
+      <circle class="ring-bg" cx="140" cy="140" r="122"/>
+      <circle class="ring-progress" id="ring" cx="140" cy="140" r="122"
+        stroke-dasharray="766.9"
+        stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-center">
+      <div class="timer-display" id="display">25:00</div>
+      <div class="timer-label" id="modeLabel">Focus</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-icon" id="resetBtn" title="Reset">↺</button>
+    <button class="btn-play" id="playBtn">▶</button>
+    <button class="btn-icon" id="skipBtn" title="Skip">⟫</button>
+  </div>
+
+  <div class="sessions" id="sessions">
+    <div class="session-dot" id="s0"></div>
+    <div class="session-dot" id="s1"></div>
+    <div class="session-dot" id="s2"></div>
+    <div class="session-dot" id="s3"></div>
+    <span class="session-label">sessions</span>
+  </div>
+
+  <div class="quote" id="quote"></div>
+</div>
+
+<div class="notification-bar" id="notifBar"></div>
+
+<script>
+const MODES = {
+  focus: { minutes: 25, color: '#ff6b6b', label: 'Focus', glow: 'radial-gradient(ellipse 80% 60% at 50% 100%, rgba(255,107,107,0.12) 0%, transparent 70%)' },
+  short: { minutes: 5, color: '#51cf66', label: 'Short Break', glow: 'radial-gradient(ellipse 80% 60% at 50% 100%, rgba(81,207,102,0.12) 0%, transparent 70%)' },
+  long:  { minutes: 15, color: '#339af0', label: 'Long Break', glow: 'radial-gradient(ellipse 80% 60% at 50% 100%, rgba(51,154,240,0.12) 0%, transparent 70%)' },
+};
+
+const QUOTES = [
+  "Deep work is the superpower of the 21st century.",
+  "One focused hour beats three distracted ones.",
+  "The secret of getting ahead is getting started.",
+  "Small steps, taken consistently, move mountains.",
+  "Clarity comes from action, not thought.",
+];
+
+const CIRCUMFERENCE = 2 * Math.PI * 122;
+
+let mode = 'focus';
+let totalSeconds = 25 * 60;
+let remaining = totalSeconds;
+let running = false;
+let interval = null;
+let sessionsCompleted = 0;
+
+const display = document.getElementById('display');
+const modeLabel = document.getElementById('modeLabel');
+const ring = document.getElementById('ring');
+const playBtn = document.getElementById('playBtn');
+const resetBtn = document.getElementById('resetBtn');
+const skipBtn = document.getElementById('skipBtn');
+const container = document.getElementById('timerContainer');
+const glowBg = document.getElementById('glowBg');
+const notifBar = document.getElementById('notifBar');
+const quoteEl = document.getElementById('quote');
+
+function setMode(m) {
+  mode = m;
+  const cfg = MODES[m];
+  totalSeconds = cfg.minutes * 60;
+  remaining = totalSeconds;
+  running = false;
+  clearInterval(interval);
+
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.mode === m));
+  document.documentElement.style.setProperty('--active-color', cfg.color);
+  glowBg.style.background = cfg.glow;
+  modeLabel.textContent = cfg.label;
+  playBtn.textContent = '▶';
+  container.classList.remove('running');
+  updateDisplay();
+  updateRing();
+}
+
+function updateDisplay() {
+  const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+  const s = (remaining % 60).toString().padStart(2, '0');
+  display.textContent = `${m}:${s}`;
+  document.title = `${m}:${s} — Pomodoro`;
+}
+
+function updateRing() {
+  const fraction = remaining / totalSeconds;
+  const offset = CIRCUMFERENCE * (1 - fraction);
+  ring.style.strokeDashoffset = offset;
+}
+
+function updateSessions() {
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`s${i}`).classList.toggle('done', i < sessionsCompleted % 4);
+  }
+}
+
+function notify(msg) {
+  notifBar.textContent = msg;
+  notifBar.classList.add('show');
+  setTimeout(() => notifBar.classList.remove('show'), 3000);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification('Pomodoro', { body: msg, icon: '' });
+  }
+}
+
+function setQuote() {
+  quoteEl.style.opacity = 0;
+  setTimeout(() => {
+    quoteEl.textContent = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+    quoteEl.style.opacity = 1;
+  }, 300);
+}
+
+function tick() {
+  remaining--;
+  updateDisplay();
+  updateRing();
+  if (remaining <= 0) {
+    clearInterval(interval);
+    running = false;
+    playBtn.textContent = '▶';
+    container.classList.remove('running');
+    if (mode === 'focus') {
+      sessionsCompleted++;
+      updateSessions();
+      notify('Focus session complete! Take a break.');
+      setQuote();
+      setMode(sessionsCompleted % 4 === 0 ? 'long' : 'short');
+    } else {
+      notify('Break over. Time to focus!');
+      setMode('focus');
+    }
+  }
+}
+
+playBtn.addEventListener('click', () => {
+  if (running) {
+    clearInterval(interval);
+    running = false;
+    playBtn.textContent = '▶';
+    container.classList.remove('running');
+  } else {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+    running = true;
+    playBtn.textContent = '⏸';
+    container.classList.add('running');
+    interval = setInterval(tick, 1000);
+  }
+});
+
+resetBtn.addEventListener('click', () => {
+  clearInterval(interval);
+  running = false;
+  playBtn.textContent = '▶';
+  container.classList.remove('running');
+  remaining = totalSeconds;
+  updateDisplay();
+  updateRing();
+});
+
+skipBtn.addEventListener('click', () => {
+  clearInterval(interval);
+  running = false;
+  container.classList.remove('running');
+  if (mode === 'focus') {
+    sessionsCompleted++;
+    updateSessions();
+    setMode(sessionsCompleted % 4 === 0 ? 'long' : 'short');
+  } else {
+    setMode('focus');
+  }
+});
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => setMode(tab.dataset.mode));
+});
+
+// init
+setMode('focus');
+setQuote();
+document.documentElement.style.setProperty('--active-color', MODES.focus.color);
+glowBg.style.background = MODES.focus.glow;
+</script>
+</body>
+</html>
